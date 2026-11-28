@@ -1,0 +1,19 @@
+[package]
+name = "rsource_controller"
+version = "20.0.0"
+edition = "2021"
+authors = ["bevy_fps_controller"]
+repository = "https://github.com/qhdwight/bevy_fps_controller"
+# Thank you qhwight for your controller
+categories = ["game-engines"]
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+description = "Bevy plugin that adds a Source engine inspired FPS movement controller"
+
+[dependencies]
+bevy.workspace = true
+avian3d.workspace = true
+serde = { version = "1.0.229", features = ["derive"] }
+deno_core = "0.413.0"
+
+

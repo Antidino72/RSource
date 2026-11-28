@@ -1,0 +1,13 @@
+# Rust build artifacts
+target/
+debug/
+
+# Rust compiler and rustfmt artifacts
+**/*.rs.bk
+*.pdb
+
+# Local IDE configuration
+.idea/
+
+# Blender backup files
+*.blend1
