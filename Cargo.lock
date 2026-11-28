@@ -6171,8 +6171,6 @@ version = "20.0.0"
 dependencies = [
  "avian3d",
  "bevy",
- "deno_core",
- "serde",
 ]
 
 [[package]]

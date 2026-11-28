@@ -1,5 +1,7 @@
-use deno_core::{JsRuntime, RuntimeOptions, extension};
+use deno_core::{FsModuleLoader, JsRuntime, ModuleSpecifier, RuntimeOptions, extension};
 use game_command::GameCommandQueue;
+use anyhow::Context;
+use std::{path::Path, rc::Rc};
 
 pub mod events;
 pub mod game_command;
@@ -16,23 +18,38 @@ pub struct JavascriptRuntime {
 }
 
 impl JavascriptRuntime {
-    pub fn new(queue: GameCommandQueue) -> anyhow::Result<Self> {
+    pub fn new(queue: GameCommandQueue, script_path: &Path) -> anyhow::Result<Self> {
+        let module_specifier = ModuleSpecifier::from_file_path(script_path).map_err(|_| {
+            anyhow::anyhow!("Invalid JavaScript module path: {}", script_path.display())
+        })?;
         let tokio_runtime = tokio::runtime::Builder::new_current_thread()
             .enable_time()
             .build()?;
 
-        let runtime = {
+        let mut runtime = {
             let _guard = tokio_runtime.enter();
-            let mut runtime = JsRuntime::new(RuntimeOptions {
+            let runtime = JsRuntime::new(RuntimeOptions {
+                module_loader: Some(Rc::new(FsModuleLoader)),
                 extensions: vec![game_api::init()],
                 ..Default::default()
             });
 
             runtime.op_state().borrow_mut().put(queue);
-            let script = std::fs::read_to_string("scripts/game.js")?;
-            runtime.execute_script("game.js", script)?;
             runtime
         };
+
+        tokio_runtime.block_on(async {
+            let module_id = runtime
+                .load_main_es_module(&module_specifier)
+                .await
+                .with_context(|| {
+                    format!("Failed to load game module at {}", script_path.display())
+                })?;
+            let evaluation = runtime.mod_evaluate(module_id);
+            runtime.run_event_loop(Default::default()).await?;
+            evaluation.await?;
+            Ok::<_, anyhow::Error>(())
+        })?;
 
         let mut javascript = Self {
             runtime,

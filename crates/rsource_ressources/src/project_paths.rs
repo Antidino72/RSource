@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use crate::manifest::manifest::Manifest;
 
 pub struct ProjectPaths {
     root: PathBuf,
@@ -26,5 +27,14 @@ impl ProjectPaths {
 
     pub fn maps(&self) -> PathBuf {
         self.root.join("maps")
+    }
+
+    pub fn game_script(&self, manifest: &Manifest) -> anyhow::Result<PathBuf> {
+        let script = manifest
+            .script
+            .as_deref()
+            .ok_or_else(|| anyhow::anyhow!("The manifest does not specify a game script"))?;
+
+        Ok(self.root.join(script))
     }
 }

@@ -49,7 +49,19 @@ pub fn setup() {
 
 fn scripting(world: &mut World) {
     let queue = world.resource::<CommandQueue>().command_queue.clone();
-    match JavascriptRuntime::new(queue) {
+    let script_path = {
+        let game_data = world.resource::<GameData>();
+        game_data.paths.game_script(&game_data.manifest)
+    };
+    let script_path = match script_path {
+        Ok(path) => path,
+        Err(error) => {
+            eprintln!("Error when resolving JavaScript script: {error:#}");
+            return;
+        }
+    };
+
+    match JavascriptRuntime::new(queue, &script_path) {
         Ok(runtime) => world.insert_non_send(runtime),
         Err(error) => eprintln!("Error when starting JavaScript: {error:#}"),
     }

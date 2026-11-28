@@ -11,6 +11,7 @@ pub struct Manifest {
     pub authors: Option<Vec<String>>,
     pub description: Option<String>,
     pub icon: Option<String>,
+    pub script: Option<String>,
 }
 impl Manifest {
     pub fn new(path: PathBuf) -> anyhow::Result<Manifest> {
@@ -25,6 +26,4 @@ impl Manifest {
 
         Ok(manifest)
     }
-
 }
-
