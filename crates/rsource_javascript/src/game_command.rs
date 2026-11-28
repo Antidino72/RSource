@@ -48,7 +48,6 @@ impl GameCommandQueue {
     pub fn is_empty(&self) -> bool {
         self.commands.lock().unwrap().is_empty()
     }
-        
 
     pub fn len(&self) -> usize {
         self.commands.lock().unwrap().len()

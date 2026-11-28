@@ -6,7 +6,7 @@ pub mod maps;
 use bevy::prelude::*;
 use avian3d::prelude::*;
 use rsource_controller::controller::{FpsControllerPlugin, LogicalPlayer};
-use rsource_javascript::{javascript};
+use rsource_javascript::JavascriptRuntime;
 use crate::commands::perform_game_command;
 use crate::game_data::{CommandQueue, GameData};
 use crate::manifest::window::{change_title, set_window_icon};
@@ -32,19 +32,41 @@ pub fn setup() {
         )
 
         .add_systems(Startup,(setup_scene,scripting))
-        .add_systems(Update, (change_title,set_window_icon,perform_game_command))
+        .add_systems(
+            Update,
+            (
+                change_title,
+                set_window_icon,
+                perform_game_command,
+                javascript_update,
+            ),
+        )
         .run();
 
 }
 
 
 
-fn scripting(queue: Res<CommandQueue>){
-    if let Err(error) = javascript(queue.command_queue.clone()) {
-        eprintln!("Error when starting JavaScript: {error:#}");
+fn scripting(world: &mut World) {
+    let queue = world.resource::<CommandQueue>().command_queue.clone();
+    match JavascriptRuntime::new(queue) {
+        Ok(runtime) => world.insert_non_send(runtime),
+        Err(error) => eprintln!("Error when starting JavaScript: {error:#}"),
     }
 }
 
+fn javascript_update(
+    runtime: Option<NonSendMut<JavascriptRuntime>>,
+    time: Res<Time>,
+) {
+    let Some(mut runtime) = runtime else {
+        return;
+    };
+
+    if let Err(error) = runtime.update(time.delta_secs()) {
+        eprintln!("Error during JavaScript update event: {error:#}");
+    }
+}
 
 
 
