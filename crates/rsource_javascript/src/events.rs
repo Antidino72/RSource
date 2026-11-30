@@ -13,6 +13,12 @@ pub(crate) fn dispatch(runtime: &mut JsRuntime, event: GameEvent) -> anyhow::Res
         }
     };
 
-    runtime.execute_script("rsource:event", script)?;
+    let event_result = runtime.execute_script("rsource:event", script);
+    let poll_result = runtime.execute_script(
+        "rsource:ui_poll",
+        "globalThis.__rsourceUiPoll?.();",
+    );
+    event_result?;
+    poll_result?;
     Ok(())
 }

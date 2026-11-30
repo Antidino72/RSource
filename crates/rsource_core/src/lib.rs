@@ -4,14 +4,17 @@ mod game_data;
 pub mod maps;
 mod hud;
 
-use bevy::prelude::*;
+use bevy::{asset::AssetApp, prelude::*};
 use avian3d::prelude::*;
 use bevy_markup::BevyMarkupPlugin;
 use rsource_controller::controller::{FpsControllerPlugin, LogicalPlayer};
 use rsource_javascript::JavascriptRuntime;
 use crate::commands::perform_game_command;
 use crate::game_data::{CommandQueue, GameData};
-use crate::hud::setup_hud;
+use crate::hud::{
+    HudInstances, HudRegistry, apply_hud_bindings, complete_hud_loads, create_ui_directory,
+    discover_huds, setup_ui_camera,
+};
 use crate::maps::{asset_source::MapAssetSourcePlugin, loader::MapRuntimePlugin};
 use crate::manifest::window::{change_title, set_window_icon};
 use crate::maps::map::{scene_colliders, setup_scene};
@@ -19,15 +22,26 @@ use crate::maps::map::{scene_colliders, setup_scene};
 
 
 pub fn setup() {
+    let game_data = GameData::default();
+    create_ui_directory(&game_data);
+    let ui_asset_root = game_data.paths.ui();
+    let ui_asset_root = ui_asset_root.to_string_lossy().to_string();
+
     App::new()
+        .register_asset_source(
+            "hud",
+            bevy::asset::io::AssetSourceBuilder::platform_default(&ui_asset_root, None),
+        )
         .add_plugins((
             MapAssetSourcePlugin::default(),
             DefaultPlugins,
             BevyMarkupPlugin,
             MapRuntimePlugin,
         ))
-        .insert_resource(GameData::default())
+        .insert_resource(game_data)
         .insert_resource(CommandQueue::default())
+        .init_resource::<HudRegistry>()
+        .init_resource::<HudInstances>()
         .insert_resource(GlobalAmbientLight  {
             brightness: 10000.0,
             ..default()
@@ -42,17 +56,20 @@ pub fn setup() {
 
         .add_systems(Startup,(
             setup_scene,
+            setup_ui_camera,
+            discover_huds,
             scripting,
-            setup_hud
-        ))
+        ).chain())
         .add_systems(
             Update,
             (
                 change_title,
                 set_window_icon,
                 perform_game_command,
+                apply_hud_bindings,
+                complete_hud_loads,
                 javascript_update,
-            ),
+            ).chain(),
         )
         .run();
 

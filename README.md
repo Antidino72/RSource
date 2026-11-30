@@ -84,6 +84,47 @@ op_speed(9);
 
 Les opérations de commandes de position et d’entités existent dans le code, mais ne sont pas encore exposées au script ou implémentées dans le runtime.
 
+## HUD dynamiques
+
+Les HUD sont découverts au démarrage sous `RSource/Game/ui/`. Chaque HUD est un dossier contenant `manifest.json`, son template HTML (ou Markdown) et sa feuille CSS. Aucun HUD n’est instancié automatiquement.
+
+Exemple de `Game/ui/combat/manifest.json` :
+
+```json
+{
+  "id": "combat",
+  "template": "hud.html",
+  "stylesheet": "hud.css",
+  "dependencies": ["images/health-icon.png"],
+  "bindings": {
+    "health": "number",
+    "weapon_name": "string",
+    "reloading": "boolean",
+    "inventory": "json"
+  }
+}
+```
+
+Les chemins du template, de la feuille et des dépendances sont relatifs au dossier du manifeste. Ils doivent désigner des fichiers situés dans `Game/ui`; les chemins absolus, les traversées de répertoire et les dépendances manquantes invalident ce manifeste. Les IDs sont uniques et ne contiennent que des lettres ASCII, des chiffres, `_` ou `-`. Les erreurs sont écrites dans les diagnostics Rust; un manifeste invalide ne bloque pas le moteur.
+
+Le template reçoit les bindings de son instance via `TemplateContext`. Seuls les bindings déclarés peuvent être mis à jour, et les valeurs `string`, `number`, `boolean` et `json` sont vérifiées côté Rust. Les inclusions et ressources référencées par HTML/CSS restent résolues par `bevy_markup` et l’AssetServer. Les fichiers de `dependencies` sont chargés eux aussi et leur état, ainsi que celui de leurs dépendances récursives, est attendu avant de résoudre le chargement du HUD.
+
+```ts
+RSource.ui.loadHud("combat").then(hud => {
+    void hud.update({ health: 72, weapon_name: "Rifle", reloading: false })
+        .catch(error => RSource.logger.error(String(error)));
+    void hud.hide();
+}).catch(error => RSource.logger.error(String(error)));
+```
+
+`loadHud(id)` retourne une `Promise<HudHandle>` sans bloquer l’exécution du script. Chaque chargement produit une instance distincte, y compris pour un même manifeste; l’identifiant numérique interne reste opaque au script. Le handle fournit `update(values)` (alias `set(values)`), `show()`, `hide()`, `setVisible(boolean)` et `unload()`. Ces opérations retournent des promesses corrélées à leurs résultats par un identifiant de requête dans la file de commandes existante. Les bindings et la visibilité peuvent être modifiés pendant le chargement; le HUD reste caché jusqu’à ce que son template, sa feuille et ses dépendances soient prêts, puis adopte la visibilité demandée. Les erreurs de manifeste inconnu, d’asset, de binding, de type ou de handle rejettent la promesse correspondante. `unload()` retire l’instance et despawn sa racine Bevy; les appels ultérieurs sur ce handle échouent comme instance inconnue.
+
+Les tests ciblés du registre, du cycle de vie et de la file de commandes se lancent depuis la racine du dépôt :
+
+```sh
+cargo test -p rsource_core -p rsource_javascript
+```
+
 ## Maps
 
 `rsource_core::maps::loader::PreparedMap::load(path)` charge un `.rsmap` ou un `.rscmap`, valide les références et développe les prefabs sans perdre leur hiérarchie de transformations. Les rotations sont exprimées en degrés. Les objets actuellement instanciés sont les modèles glTF, les prefabs et les lumières de type `point`.

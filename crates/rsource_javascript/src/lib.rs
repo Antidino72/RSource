@@ -8,9 +8,22 @@ pub mod game_command;
 pub mod ops;
 
 use events::GameEvent;
-use ops::{op_addition, op_greet, op_log, op_speed};
+use ops::{
+    op_addition, op_greet, op_log, op_speed, op_ui_load, op_ui_poll, op_ui_unload,
+    op_ui_update, op_ui_visibility,
+};
 
-extension!(game_api, ops = [op_log, op_addition, op_greet, op_speed]);
+extension!(game_api, ops = [
+    op_log,
+    op_addition,
+    op_greet,
+    op_speed,
+    op_ui_load,
+    op_ui_update,
+    op_ui_visibility,
+    op_ui_unload,
+    op_ui_poll,
+]);
 
 pub struct JavascriptRuntime {
     runtime: JsRuntime,

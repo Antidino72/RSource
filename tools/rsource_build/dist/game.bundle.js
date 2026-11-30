@@ -88,14 +88,95 @@
     }
   };
 
+  // src/game/ui.ts
+  var nativeUiOps = Deno.core.ops;
+  var nextRequestId = 1;
+  var pendingRequests = /* @__PURE__ */ new Map();
+  function enqueue(send) {
+    const requestId = nextRequestId++;
+    return new Promise((resolve, reject) => {
+      pendingRequests.set(requestId, {
+        resolve: (value) => resolve(value),
+        reject
+      });
+      try {
+        send(requestId);
+      } catch (error) {
+        pendingRequests.delete(requestId);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+  }
+  function pollUiCommands() {
+    const results = JSON.parse(nativeUiOps.op_ui_poll());
+    for (const result of results) {
+      const pending = pendingRequests.get(result.request_id);
+      if (!pending) continue;
+      pendingRequests.delete(result.request_id);
+      if (result.ok) pending.resolve(result.value);
+      else pending.reject(new Error(result.error ?? "HUD command failed"));
+    }
+  }
+  var Ui = class {
+    loadHud(id) {
+      return enqueue((requestId) => {
+        nativeUiOps.op_ui_load(requestId, id);
+      }).then((instanceId) => {
+        if (typeof instanceId !== "number") {
+          throw new Error("HUD load returned an invalid instance handle");
+        }
+        return new HudHandle(id, instanceId);
+      });
+    }
+  };
+  var HudHandle = class {
+    constructor(id, instanceId) {
+      this.id = id;
+      this.instanceId = instanceId;
+    }
+    id;
+    instanceId;
+    update(values) {
+      return enqueue((requestId) => {
+        nativeUiOps.op_ui_update(
+          requestId,
+          this.instanceId,
+          JSON.stringify(values)
+        );
+      });
+    }
+    set(values) {
+      return this.update(values);
+    }
+    setVisible(visible) {
+      return enqueue((requestId) => {
+        nativeUiOps.op_ui_visibility(requestId, this.instanceId, visible);
+      });
+    }
+    show() {
+      return this.setVisible(true);
+    }
+    hide() {
+      return this.setVisible(false);
+    }
+    unload() {
+      return enqueue((requestId) => {
+        nativeUiOps.op_ui_unload(requestId, this.instanceId);
+      });
+    }
+  };
+
   // src/game/game.ts
   var RSource = class {
     player;
     logger;
+    ui;
     constructor() {
       this.player = new Player();
       this.logger = new Logger();
+      this.ui = new Ui();
     }
   };
   globalThis.RSource = new RSource();
+  Object.defineProperty(globalThis, "__rsourceUiPoll", { value: pollUiCommands });
 })();

@@ -1,28 +1,23 @@
 
+mod registry;
+mod runtime;
+
+pub use registry::{HudBindingType, HudDefinition, HudManifest, HudRegistry};
+pub use runtime::{
+    HudInstances, apply_hud_bindings, complete_hud_loads, start_hud, set_hud_visibility,
+    unload_hud, update_hud,
+};
+
 use bevy::prelude::*;
-use bevy_markup::prelude::*;
 
-
-
-pub fn setup_hud(
-    mut commands: Commands,
-    asset_server: Res<AssetServer>,
-    mut fonts: ResMut<FontFamilies>,
-) {
+pub fn setup_ui_camera(mut commands: Commands) {
     commands.spawn(Camera2d);
+}
 
-
-    commands.insert_resource(
-        DefaultStylesheet::new(asset_server.load("ui/theme.css"))
-    );
-    commands.spawn((
-        HtmlUi::new(asset_server.load("ui/hud.html")),
-        TemplateContext::new()
-            .with("health", &100)
-            .with("armor", &50)
-            .with("ammo", &30)
-            .with("max_ammo", &120)
-            .with("weapon_name", "Pistol"),
-        Node { flex_direction: FlexDirection::Column, ..default() },
-    ));
+pub fn discover_huds(game_data: Res<crate::game_data::GameData>, mut registry: ResMut<HudRegistry>) {
+    let (discovered, diagnostics) = HudRegistry::discover(&game_data.paths.ui());
+    for diagnostic in diagnostics {
+        eprintln!("[HUD] {diagnostic}");
+    }
+    *registry = discovered;
 }
