@@ -10,6 +10,7 @@ Le projet est en développement : certaines commandes de jeu sont encore des poi
 - Contrôleur FPS avec marche, course, saut, accroupissement et mode noclip.
 - Script `scripts/game.js` exécuté au démarrage et API native limitée pour journaliser, saluer et modifier la vitesse du joueur.
 - Manifeste JSON pour définir le nom, la version, les auteurs, la description et l’icône du jeu.
+- Chargement des documents `.rsmap` et des archives `.rscmap`, résolution des prefabs imbriqués et instanciation des modèles glTF, lumières ponctuelles et collisions.
 - Workspace Rust organisé en crates pour le runtime, le contrôleur, le scripting et les ressources.
 
 ## Prérequis
@@ -83,6 +84,14 @@ op_speed(9);
 
 Les opérations de commandes de position et d’entités existent dans le code, mais ne sont pas encore exposées au script ou implémentées dans le runtime.
 
+## Maps
+
+`rsource_core::maps::loader::PreparedMap::load(path)` charge un `.rsmap` ou un `.rscmap`, valide les références et développe les prefabs sans perdre leur hiérarchie de transformations. Les rotations sont exprimées en degrés. Les objets actuellement instanciés sont les modèles glTF, les prefabs et les lumières de type `point`.
+
+Un `.rsmap` résout ses chemins relatifs depuis son dossier. Un `.rscmap` est une archive ZIP avec `map.json` à sa racine ; les modèles et prefabs sont lus directement depuis l’archive, sans extraction. Son format de contenu est identique à celui d’un `.rsmap`. Les cycles de prefabs, chemins non relatifs, fichiers manquants et archives invalides sont signalés comme erreurs.
+
+Pour instancier une map dans une application Bevy, ajouter `MapAssetSourcePlugin` avant `DefaultPlugins`, ajouter `MapRuntimePlugin`, puis insérer le résultat de `PreparedMap::load(...)` comme ressource avant le démarrage de l’application. Le runtime de démonstration conserve sa scène `playground.glb` tant qu’aucune map n’est configurée.
+
 ## Organisation du dépôt
 
 ```text
@@ -98,4 +107,4 @@ Les opérations de commandes de position et d’entités existent dans le code, 
 ```
 
 > [!NOTE]
-> Le manifeste est lu depuis le répertoire de données utilisateur, mais les ressources de démonstration et le script sont actuellement chargés depuis le dépôt. Le chargement complet des ressources propres à un projet est encore en cours de développement.
+> Le manifeste est lu depuis le répertoire de données utilisateur ; les ressources de démonstration et le script restent chargés depuis le dépôt. Le chargement des maps est disponible via `PreparedMap`, mais aucun champ de manifeste ne sélectionne automatiquement une map.

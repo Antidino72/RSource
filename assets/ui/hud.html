@@ -1,0 +1,39 @@
+
+<div class="hud">
+
+    <!-- Player status -->
+    <div id="player-status" class="panel bottom-left">
+
+        <div class="stat">
+            <span data-l10n-id="hud-health">Health</span>
+            <span>{{ health }} HP</span>
+        </div>
+
+        <div class="stat">
+            <span data-l10n-id="hud-armor">Armor</span>
+            <span>{{ armor }}</span>
+        </div>
+
+    </div>
+
+    <!-- Weapon status -->
+    <div id="weapon-status" class="panel bottom-right">
+
+        <div class="ammo">
+            <span>{{ ammo }}</span>
+            <span class="ammo-separator">/</span>
+            <span>{{ max_ammo }}</span>
+        </div>
+
+        <span class="weapon-name">
+            {{ weapon_name }}
+        </span>
+
+    </div>
+
+    <!-- Crosshair -->
+    <div id="crosshair">
+        +
+    </div>
+
+</div>

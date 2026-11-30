@@ -2,13 +2,17 @@ mod manifest;
 mod commands;
 mod game_data;
 pub mod maps;
+mod hud;
 
 use bevy::prelude::*;
 use avian3d::prelude::*;
+use bevy_markup::BevyMarkupPlugin;
 use rsource_controller::controller::{FpsControllerPlugin, LogicalPlayer};
 use rsource_javascript::JavascriptRuntime;
 use crate::commands::perform_game_command;
 use crate::game_data::{CommandQueue, GameData};
+use crate::hud::setup_hud;
+use crate::maps::{asset_source::MapAssetSourcePlugin, loader::MapRuntimePlugin};
 use crate::manifest::window::{change_title, set_window_icon};
 use crate::maps::map::{scene_colliders, setup_scene};
 
@@ -16,7 +20,12 @@ use crate::maps::map::{scene_colliders, setup_scene};
 
 pub fn setup() {
     App::new()
-        .add_plugins(DefaultPlugins)
+        .add_plugins((
+            MapAssetSourcePlugin::default(),
+            DefaultPlugins,
+            BevyMarkupPlugin,
+            MapRuntimePlugin,
+        ))
         .insert_resource(GameData::default())
         .insert_resource(CommandQueue::default())
         .insert_resource(GlobalAmbientLight  {
@@ -28,10 +37,14 @@ pub fn setup() {
         .add_plugins(FpsControllerPlugin)
         .add_systems(
             Update,
-            (scene_colliders, display_text),
+            (scene_colliders),
         )
 
-        .add_systems(Startup,(setup_scene,scripting))
+        .add_systems(Startup,(
+            setup_scene,
+            scripting,
+            setup_hud
+        ))
         .add_systems(
             Update,
             (
@@ -81,7 +94,7 @@ fn javascript_update(
 }
 
 
-
+/*
 fn display_text(
     mut controller_query: Query<(&Transform, &LinearVelocity), With<LogicalPlayer>>,
     mut text_query: Query<&mut Text>,
@@ -101,3 +114,4 @@ fn display_text(
         }
     }
 }
+*/

@@ -11,3 +11,6 @@ debug/
 
 # Blender backup files
 *.blend1
+
+tools/rsource_build/node_modules
+assets/fonts

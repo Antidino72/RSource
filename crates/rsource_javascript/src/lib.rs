@@ -38,6 +38,11 @@ impl JavascriptRuntime {
             runtime
         };
 
+
+        match runtime.execute_script("bootstrap.js",include_str!("../../../tools/rsource_build/dist/game.bundle.js")) {
+            Ok(_) => {println!("[Rust] Bootstrap initialized")}
+            Err(e) => {println!("[Rust] Bootstrap failed: {:?}", e)}
+        };
         tokio_runtime.block_on(async {
             let module_id = runtime
                 .load_main_es_module(&module_specifier)
@@ -51,10 +56,15 @@ impl JavascriptRuntime {
             Ok::<_, anyhow::Error>(())
         })?;
 
+
+
+
+
         let mut javascript = Self {
             runtime,
             tokio_runtime,
         };
+
         javascript.dispatch(GameEvent::Start)?;
         Ok(javascript)
     }
