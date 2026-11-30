@@ -58,6 +58,19 @@ cargo run
 
 Le SDK TypeScript est compilé en bundle IIFE dans `tools/rsource_build/dist/game.bundle.js`; le runtime l’initialise avant de charger le script de jeu indiqué par le manifeste. Le lancement doit se faire depuis la racine du dépôt : le script est lu depuis `scripts/game.js`, et Bevy charge les ressources de démonstration depuis `assets/`.
 
+## Tests
+
+Le workflow GitHub Actions exécute les tests du SDK JavaScript et ceux du workspace Rust à chaque push et pull request. Pour les lancer localement :
+
+```sh
+cd tools/rsource_build
+npm ci
+npm run build
+npm test
+cd ../..
+cargo test --workspace --all-targets
+```
+
 ## Contrôles
 
 | Action | Commande |
@@ -117,7 +130,7 @@ cd tools/rsource_build
 npm run build -- --script /chemin/vers/Game/game.ts
 ```
 
-Pour l’autocomplétion dans un projet de jeu, ajoutez le fichier généré `dist/types/global.d.ts` à son `tsconfig.json` (`files` ou `include`).
+Le builder crée automatiquement un `tsconfig.json` dans `scripts/`, ou dans le dossier du script passé avec `--script`. Ce fichier référence les types générés de `RSource` et active l’autocomplétion TypeScript dans VS Code, y compris pour les scripts JavaScript. Un `tsconfig.json` déjà présent n’est jamais remplacé.
 
 Les appels de position et de création/destruction d’entités présents dans la file Rust restent des points d’extension non implémentés; ils ne font pas partie de l’API publique.
 

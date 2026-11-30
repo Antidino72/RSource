@@ -1,6 +1,6 @@
 
 import { build } from "esbuild";
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import process from "node:process";
 import ts from "typescript";
 import path from "node:path";
@@ -17,6 +17,41 @@ function reportDiagnostics(diagnostics: readonly ts.Diagnostic[]): void {
         getCanonicalFileName: filePath => filePath,
         getNewLine: () => ts.sys.newLine,
     }));
+}
+
+async function ensureScriptTsConfig(
+    scriptsDirectory: string,
+    declarationFile: string,
+): Promise<void> {
+    await mkdir(scriptsDirectory, { recursive: true });
+
+    const configPath = path.join(scriptsDirectory, "tsconfig.json");
+    if (ts.sys.fileExists(configPath)) {
+        console.log(`[RSource Build] Preserving existing script config: ${configPath}`);
+        return;
+    }
+
+    const declarationPath = path.relative(scriptsDirectory, declarationFile)
+        .split(path.sep)
+        .join("/");
+    const scriptConfig = {
+        compilerOptions: {
+            target: "ES2022",
+            module: "ESNext",
+            moduleResolution: "Bundler",
+            strict: true,
+            allowJs: true,
+            checkJs: false,
+            noEmit: true,
+            skipLibCheck: true,
+        },
+        include: ["**/*.js", "**/*.ts", declarationPath],
+    };
+
+    await writeFile(configPath, `${JSON.stringify(scriptConfig, null, 2)}\n`, {
+        flag: "wx",
+    });
+    console.log(`[RSource Build] Created script config: ${configPath}`);
 }
 
 async function main(): Promise<void> {
@@ -83,6 +118,31 @@ async function main(): Promise<void> {
         path.join(declarationDir, "global.d.ts"),
     );
 
+    const scriptOption = process.argv.indexOf("--script");
+    let scriptPath: string | undefined;
+    if (scriptOption >= 0) {
+        const scriptArgument = process.argv[scriptOption + 1];
+        if (!scriptArgument) {
+            throw new Error("Expected a TypeScript file path after --script");
+        }
+
+        scriptPath = path.resolve(process.cwd(), scriptArgument);
+        if (path.extname(scriptPath) !== ".ts") {
+            throw new Error(`Game script must be a .ts file: ${scriptPath}`);
+        }
+        if (!ts.sys.fileExists(scriptPath)) {
+            throw new Error(`Game script does not exist: ${scriptPath}`);
+        }
+    }
+
+    const scriptsDirectory = scriptPath
+        ? path.dirname(scriptPath)
+        : path.resolve(root, "../../scripts");
+    await ensureScriptTsConfig(
+        scriptsDirectory,
+        path.join(declarationDir, "global.d.ts"),
+    );
+
     console.log("[RSource Build] Bundling...");
 
     await build({
@@ -94,21 +154,7 @@ async function main(): Promise<void> {
         target: "es2022",
     });
 
-    const scriptOption = process.argv.indexOf("--script");
-    if (scriptOption >= 0) {
-        const scriptArgument = process.argv[scriptOption + 1];
-        if (!scriptArgument) {
-            throw new Error("Expected a TypeScript file path after --script");
-        }
-
-        const scriptPath = path.resolve(process.cwd(), scriptArgument);
-        if (path.extname(scriptPath) !== ".ts") {
-            throw new Error(`Game script must be a .ts file: ${scriptPath}`);
-        }
-        if (!ts.sys.fileExists(scriptPath)) {
-            throw new Error(`Game script does not exist: ${scriptPath}`);
-        }
-
+    if (scriptPath) {
         console.log(`[RSource Build] Type checking game script: ${scriptPath}`);
         const { rootDir: _rootDir, declarationDir: _declarationDir, ...gameCompilerOptions } =
             config.options;

@@ -1,0 +1,39 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  javascript:
+    name: JavaScript SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tools/rsource_build/package-lock.json
+      - name: Install dependencies
+        working-directory: tools/rsource_build
+        run: npm ci
+      - name: Build SDK
+        working-directory: tools/rsource_build
+        run: npm run build
+      - name: Run SDK tests
+        working-directory: tools/rsource_build
+        run: npm test
+
+  rust:
+    name: Rust workspace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Bevy system dependencies
+        run: sudo apt-get update && sudo apt-get install --yes g++ pkg-config libx11-dev libasound2-dev libudev-dev
+      - name: Run Rust tests
+        run: cargo test --workspace --all-targets
