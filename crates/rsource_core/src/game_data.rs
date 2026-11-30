@@ -1,4 +1,5 @@
 use bevy::prelude::Resource;
+use anyhow::Context;
 use rsource_javascript::game_command::GameCommandQueue;
 use rsource_ressources::manifest::manifest::Manifest;
 use rsource_ressources::project_paths::ProjectPaths;
@@ -10,25 +11,18 @@ pub struct GameData {
     pub paths: ProjectPaths,
 }
 
-impl Default for GameData {
-    fn default() -> Self {
-        let directories = match RSourceDirectories::new() {
-            Ok(directories) => directories,
-            Err(error) => panic!("{}", error),
-        };
-
-        let game_dir = match directories.game_dir("Game") {
-            Ok(game_dir) => game_dir,
-            Err(error) => panic!("{}", error),
-        };
-
+impl GameData {
+    pub fn load() -> anyhow::Result<Self> {
+        let directories = RSourceDirectories::new()
+            .context("Unable to resolve RSource user directories")?;
+        let game_dir = directories
+            .game_dir("Game")
+            .context("Unable to resolve the Game data directory")?;
         let paths = ProjectPaths::new(&game_dir);
-        let manifest = match Manifest::new(paths.manifest()) {
-            Ok(manifest) => manifest,
-            Err(error) => panic!("{}", error),
-        };
+        let manifest = Manifest::new(paths.manifest())
+            .with_context(|| format!("Unable to load {}", paths.manifest().display()))?;
 
-        Self { manifest, paths }
+        Ok(Self { manifest, paths })
     }
 }
 

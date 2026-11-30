@@ -1,4 +1,7 @@
 use rsource_core::setup;
+
 fn main() {
-    setup();
+    if let Err(error) = setup() {
+        eprintln!("Unable to start RSource: {error}");
+    }
 }

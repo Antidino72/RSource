@@ -1,16 +1,10 @@
-const { op_log, op_speed, op_greet } = Deno.core.ops;
-
-let health = 10;
-
-
-op_log("script started");
-op_log(op_greet("Rust"));
-op_speed(10000)
+RSource.logger.info("Game script loaded");
 
 globalThis.onStart = () => {
-    op_log("game started");
+    RSource.logger.info("Game started");
+    void RSource.player.setSpeed(9).catch(error => {
+        RSource.logger.error(`Unable to set player speed: ${error}`);
+    });
 };
 
-globalThis.onUpdate = (dt) => {
-
-};
+globalThis.onUpdate = (_deltaSeconds) => {};

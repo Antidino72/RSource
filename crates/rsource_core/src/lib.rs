@@ -21,8 +21,8 @@ use crate::maps::map::{scene_colliders, setup_scene};
 
 
 
-pub fn setup() {
-    let game_data = GameData::default();
+pub fn setup() -> Result<(), String> {
+    let game_data = GameData::load().map_err(|error| format!("{error:#}"))?;
     create_ui_directory(&game_data);
     let ui_asset_root = game_data.paths.ui();
     let ui_asset_root = ui_asset_root.to_string_lossy().to_string();
@@ -72,7 +72,7 @@ pub fn setup() {
             ).chain(),
         )
         .run();
-
+    Ok(())
 }
 
 

@@ -1,5 +1,11 @@
 # RSource
 
+![Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white)
+![Bevy](https://img.shields.io/badge/Bevy-232326?logo=bevy&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Deno](https://img.shields.io/badge/Deno-000000?logo=deno&logoColor=white)
+
 RSource est un prototype de runtime de jeu 3D écrit en Rust, inspiré des jeux Source. Il combine [Bevy](https://bevy.org/) pour le moteur, [Avian](https://github.com/Jondolf/avian) pour la physique et [Deno](https://deno.com/) pour exécuter des scripts JavaScript intégrés.
 
 Le projet est en développement : certaines commandes de jeu sont encore des points d’extension et ne réalisent pas encore d’action.
@@ -42,10 +48,15 @@ Les autres champs (`authors`, `description` et `icon`) sont facultatifs. `icon`,
 Depuis la racine du dépôt, lancez le prototype :
 
 ```sh
+cd tools/rsource_build
+npm ci
+npm run typecheck
+npm run build
+cd ../..
 cargo run
 ```
 
-Le lancement doit se faire depuis la racine du dépôt : le script est lu depuis `scripts/game.js`, et Bevy charge les ressources de démonstration depuis `assets/`.
+Le SDK TypeScript est compilé en bundle IIFE dans `tools/rsource_build/dist/game.bundle.js`; le runtime l’initialise avant de charger le script de jeu indiqué par le manifeste. Le lancement doit se faire depuis la racine du dépôt : le script est lu depuis `scripts/game.js`, et Bevy charge les ressources de démonstration depuis `assets/`.
 
 ## Contrôles
 
@@ -64,25 +75,51 @@ En mode noclip, maintenir `Maj gauche` accélère le déplacement. Le curseur es
 
 ## Scripting JavaScript
 
-Le script du jeu est exécuté par Deno au démarrage. Les opérations natives disponibles dans `Deno.core.ops` sont :
+Le runtime Deno est créé une seule fois au démarrage et conservé comme ressource Bevy `NonSend`. Il appelle `globalThis.onStart()` une fois puis `globalThis.onUpdate(deltaSeconds)` à chaque mise à jour. Le bundle SDK est exécuté avant le module de jeu, lequel peut conserver son état global entre les appels. Les callbacks JavaScript sont synchrones sur le thread d’Update : un script qui effectue un long calcul bloque ce thread. Les exceptions JavaScript sont rapportées dans la sortie Rust sans arrêter le moteur.
 
-| Opération | Rôle |
-| --- | --- |
-| `op_log(message)` | Écrit un message dans la sortie du runtime. |
-| `op_greet(name)` | Renvoie une salutation. |
-| `op_addition(a, b)` | Renvoie la somme de deux nombres. |
-| `op_speed(speed)` | Demande au contrôleur de modifier sa vitesse de marche. |
-
-Exemple :
+Les scripts utilisent le namespace global typé `RSource`; les opérations natives Deno sont des détails internes du SDK. Les appels qui modifient l’état du moteur retournent des promesses. Ils ajoutent une commande à la file Rust, puis Bevy la traite et renvoie un résultat corrélé à la promesse. Le JavaScript n’accède ni au `World` Bevy ni aux entités.
 
 ```js
-const { op_log, op_greet, op_speed } = Deno.core.ops;
+RSource.logger.info("Game script loaded");
 
-op_log(op_greet("RSource"));
-op_speed(9);
+globalThis.onStart = () => {
+    void RSource.player.setSpeed(9).catch(error => {
+        RSource.logger.error(`Unable to set player speed: ${error}`);
+    });
+};
+
+globalThis.onUpdate = deltaSeconds => {
+    // L’état JavaScript du module persiste entre les mises à jour.
+};
 ```
 
-Les opérations de commandes de position et d’entités existent dans le code, mais ne sont pas encore exposées au script ou implémentées dans le runtime.
+Modules actuellement disponibles :
+
+| API | Fonctionnalités |
+| --- | --- |
+| `RSource.logger` | `info`, `warn`, `error` et `debug`. |
+| `RSource.player` | `setSpeed` (alias de `setWalkSpeed`) et `setRunSpeed`; les valeurs doivent être finies et positives. |
+| `RSource.map` | `load(path)`, `unload()` et `current()`, tous asynchrones. Le chemin de chargement est relatif à `Game/maps/`. |
+| `RSource.ui` | Chargement des HUD et mise à jour de leurs bindings, visibilité et cycle de vie (voir ci-dessous). |
+
+Le SDK et ses déclarations sont compilés avec le tooling existant :
+
+```sh
+cd tools/rsource_build
+npm run typecheck
+npm run build
+```
+
+Le SDK et les scripts de jeu peuvent être écrits en TypeScript. Pour vérifier et compiler un script de jeu, passez son chemin au builder; le fichier JavaScript groupé est produit à côté du `.ts`. Le champ `script` du manifeste doit viser le `.js` généré. Les déclarations `RSource` sont produites dans `tools/rsource_build/dist/types/`.
+
+```sh
+cd tools/rsource_build
+npm run build -- --script /chemin/vers/Game/game.ts
+```
+
+Pour l’autocomplétion dans un projet de jeu, ajoutez le fichier généré `dist/types/global.d.ts` à son `tsconfig.json` (`files` ou `include`).
+
+Les appels de position et de création/destruction d’entités présents dans la file Rust restent des points d’extension non implémentés; ils ne font pas partie de l’API publique.
 
 ## HUD dynamiques
 
@@ -127,11 +164,22 @@ cargo test -p rsource_core -p rsource_javascript
 
 ## Maps
 
-`rsource_core::maps::loader::PreparedMap::load(path)` charge un `.rsmap` ou un `.rscmap`, valide les références et développe les prefabs sans perdre leur hiérarchie de transformations. Les rotations sont exprimées en degrés. Les objets actuellement instanciés sont les modèles glTF, les prefabs et les lumières de type `point`.
+L’API de jeu demande au runtime Rust de charger ou décharger les maps; le SDK ne parse pas les fichiers et n’instancie aucune entité. Les chemins transmis sont relatifs à `Game/maps/`, doivent rester dans ce répertoire et se terminer par `.rsmap` ou `.rscmap`.
+
+```ts
+const info = await RSource.map.load("test.rsmap");
+RSource.logger.info(`Loaded ${info.name} (${info.version})`);
+const current = await RSource.map.current();
+await RSource.map.unload();
+```
+
+`load(path)` renvoie les métadonnées (`name`, `version`, `author`, `description`) après validation, préparation et montage des ressources. La lecture et la préparation JSON/prefab sont synchrones dans le système de commandes Rust et peuvent prendre une frame pour de grosses maps. L’instanciation Bevy est ensuite traitée par le système de map; le chargement asynchrone des modèles glTF continue en arrière-plan, et ses erreurs sont rapportées dans les diagnostics Rust. Les erreurs de chemin, de format, de JSON, de prefab et de montage rejettent la promesse. `current()` renvoie les métadonnées de la map active, ou `null`; `unload()` retire ses entités et ses ressources montées.
+
+Le chargeur Rust existant `rsource_core::maps::loader::PreparedMap::load(path)` valide les références et développe les prefabs sans perdre leur hiérarchie de transformations. Les rotations sont exprimées en degrés. Les objets actuellement instanciés sont les modèles glTF, les prefabs et les lumières de type `point`.
 
 Un `.rsmap` résout ses chemins relatifs depuis son dossier. Un `.rscmap` est une archive ZIP avec `map.json` à sa racine ; les modèles et prefabs sont lus directement depuis l’archive, sans extraction. Son format de contenu est identique à celui d’un `.rsmap`. Les cycles de prefabs, chemins non relatifs, fichiers manquants et archives invalides sont signalés comme erreurs.
 
-Pour instancier une map dans une application Bevy, ajouter `MapAssetSourcePlugin` avant `DefaultPlugins`, ajouter `MapRuntimePlugin`, puis insérer le résultat de `PreparedMap::load(...)` comme ressource avant le démarrage de l’application. Le runtime de démonstration conserve sa scène `playground.glb` tant qu’aucune map n’est configurée.
+Pour une application Rust autonome, ajouter `MapAssetSourcePlugin` avant `DefaultPlugins`, ajouter `MapRuntimePlugin`, puis insérer le résultat de `PreparedMap::load(...)` comme ressource avant le démarrage. Le runtime de démonstration conserve la scène `playground.glb` tant qu’aucune map n’est configurée.
 
 ## Organisation du dépôt
 
@@ -148,4 +196,4 @@ Pour instancier une map dans une application Bevy, ajouter `MapAssetSourcePlugin
 ```
 
 > [!NOTE]
-> Le manifeste est lu depuis le répertoire de données utilisateur ; les ressources de démonstration et le script restent chargés depuis le dépôt. Le chargement des maps est disponible via `PreparedMap`, mais aucun champ de manifeste ne sélectionne automatiquement une map.
+> Le manifeste est lu depuis le répertoire de données utilisateur ; les ressources de démonstration et le script restent chargés depuis le dépôt. La sélection des maps se fait actuellement par `RSource.map`, pas par le manifeste.

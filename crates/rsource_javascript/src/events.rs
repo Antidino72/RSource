@@ -1,3 +1,4 @@
+use anyhow::Context;
 use deno_core::JsRuntime;
 
 pub(crate) enum GameEvent {
@@ -13,11 +14,17 @@ pub(crate) fn dispatch(runtime: &mut JsRuntime, event: GameEvent) -> anyhow::Res
         }
     };
 
-    let event_result = runtime.execute_script("rsource:event", script);
-    let poll_result = runtime.execute_script(
-        "rsource:ui_poll",
-        "globalThis.__rsourceUiPoll?.();",
-    );
+    let event_result = runtime
+        .execute_script("rsource:event", script)
+        .map_err(anyhow::Error::from)
+        .context("JavaScript game event failed");
+    let poll_result = runtime
+        .execute_script(
+            "rsource:command_poll",
+            "globalThis.__rsourceCommandPoll();",
+        )
+        .map_err(anyhow::Error::from)
+        .context("JavaScript command result polling failed");
     event_result?;
     poll_result?;
     Ok(())

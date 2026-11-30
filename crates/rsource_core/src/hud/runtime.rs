@@ -9,7 +9,7 @@ use bevy_markup::{
     style::{HtmlStylesheet, Stylesheet},
     template::HtmlTemplate,
 };
-use rsource_javascript::game_command::UiCommandResult;
+use rsource_javascript::game_command::GameCommandResult;
 use serde_json::{Map, Value};
 
 use super::{HudBindingType, HudDefinition, HudRegistry};
@@ -170,7 +170,7 @@ pub fn unload_hud(
         .ok_or_else(|| format!("Unknown HUD instance {instance_id}"))?;
     commands.entity(instance.entity).despawn();
     if let Some(request_id) = instance.lifecycle.take_pending_request() {
-        queue.command_queue.push_ui_result(UiCommandResult {
+        queue.command_queue.push_result(GameCommandResult {
             request_id,
             ok: false,
             value: None,
@@ -234,7 +234,7 @@ pub fn complete_hud_loads(
                 } else {
                     Visibility::Hidden
                 });
-                queue.command_queue.push_ui_result(UiCommandResult {
+                queue.command_queue.push_result(GameCommandResult {
                     request_id,
                     ok: true,
                     value: Some(Value::from(instance_id)),
@@ -245,7 +245,7 @@ pub fn complete_hud_loads(
                 eprintln!("[HUD] {error}");
                 instances.instances.remove(&instance_id);
                 commands.entity(entity).despawn();
-                queue.command_queue.push_ui_result(UiCommandResult {
+                queue.command_queue.push_result(GameCommandResult {
                     request_id,
                     ok: false,
                     value: None,
