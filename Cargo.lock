@@ -6945,6 +6945,7 @@ dependencies = [
  "rsource_javascript",
  "rsource_ressources",
  "serde",
+ "serde_json",
  "winit",
  "zip",
 ]
@@ -6956,6 +6957,8 @@ dependencies = [
  "anyhow",
  "deno_core",
  "glam 0.34.3",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 

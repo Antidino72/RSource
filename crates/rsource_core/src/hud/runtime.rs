@@ -93,7 +93,11 @@ pub fn start_hud(
     let dependencies = definition
         .dependency_assets
         .iter()
-        .map(|asset| asset_server.load_untyped(format!("hud://{asset}")))
+        .map(|asset| {
+            asset_server
+                .load_builder()
+                .load_untyped(format!("hud://{asset}"))
+        })
         .collect();
     let entity = commands
         .spawn((

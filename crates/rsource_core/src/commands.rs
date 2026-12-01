@@ -153,7 +153,7 @@ pub fn perform_game_command(
                 instance_id,
                 visible,
             } => {
-                match set_hud_visibility(&hud_instances, &mut commands, instance_id, visible) {
+                match set_hud_visibility(&mut hud_instances, &mut commands, instance_id, visible) {
                     Ok(()) => push_success(&game_queue, request_id, Value::Null),
                     Err(error) => push_error(&game_queue, request_id, error),
                 }
