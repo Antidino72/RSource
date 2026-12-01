@@ -45,6 +45,14 @@ impl MapAssetSource {
             .map_err(|_| anyhow::anyhow!("Map asset source lock was poisoned"))? = Some(mounted);
         Ok(())
     }
+
+    pub fn clear(&self) -> anyhow::Result<()> {
+        *self
+            .mounted
+            .write()
+            .map_err(|_| anyhow::anyhow!("Map asset source lock was poisoned"))? = None;
+        Ok(())
+    }
 }
 
 #[derive(Default)]

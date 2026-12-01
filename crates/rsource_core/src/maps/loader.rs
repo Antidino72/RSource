@@ -23,6 +23,46 @@ pub struct PreparedMap {
     is_instantiated: bool,
 }
 
+#[derive(Resource, Default)]
+pub struct MapRuntimeState {
+    active: Option<PreparedMap>,
+    roots: Vec<Entity>,
+}
+
+impl MapRuntimeState {
+    pub fn current_metadata(&self) -> Option<&rsource_ressources::maps::MapMetadata> {
+        self.active.as_ref().map(|map| &map.metadata)
+    }
+
+    pub fn load(
+        &mut self,
+        map: PreparedMap,
+        map_assets: &super::asset_source::MapAssetSource,
+        commands: &mut Commands,
+    ) -> anyhow::Result<rsource_ressources::maps::MapMetadata> {
+        map_assets.mount(map.source.clone())?;
+        for entity in self.roots.drain(..) {
+            commands.entity(entity).despawn();
+        }
+        let metadata = map.metadata.clone();
+        self.active = Some(map);
+        Ok(metadata)
+    }
+
+    pub fn unload(
+        &mut self,
+        map_assets: &super::asset_source::MapAssetSource,
+        commands: &mut Commands,
+    ) -> anyhow::Result<()> {
+        map_assets.clear()?;
+        for entity in self.roots.drain(..) {
+            commands.entity(entity).despawn();
+        }
+        self.active = None;
+        Ok(())
+    }
+}
+
 #[derive(Clone)]
 pub struct PreparedObject {
     pub id: String,
@@ -201,7 +241,8 @@ pub struct MapRuntimePlugin;
 
 impl Plugin for MapRuntimePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, mount_prepared_map_assets)
+        app.init_resource::<MapRuntimeState>()
+            .add_systems(Startup, mount_prepared_map_assets)
             .add_systems(Update, (instantiate_prepared_map, finish_model_loading));
     }
 }
@@ -209,13 +250,16 @@ impl Plugin for MapRuntimePlugin {
 fn mount_prepared_map_assets(
     map: Option<Res<PreparedMap>>,
     map_assets: Res<super::asset_source::MapAssetSource>,
+    mut state: ResMut<MapRuntimeState>,
 ) {
     let Some(map) = map else {
         return;
     };
     if let Err(error) = map_assets.mount(map.source.clone()) {
         eprintln!("Unable to mount map resources: {error:#}");
+        return;
     }
+    state.active = Some(map.clone());
 }
 
 #[derive(Component)]
@@ -227,9 +271,9 @@ struct PendingMapModel {
 fn instantiate_prepared_map(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
-    map: Option<ResMut<PreparedMap>>,
+    mut state: ResMut<MapRuntimeState>,
 ) {
-    let Some(mut map) = map else {
+    let Some(map) = state.active.as_mut() else {
         return;
     };
     if map.is_instantiated {
@@ -237,6 +281,7 @@ fn instantiate_prepared_map(
     }
 
     let mut entities = Vec::with_capacity(map.objects.len());
+    let mut roots = Vec::new();
     for object in &map.objects {
         let mut entity = commands.spawn((Name::new(object.id.clone()), object.transform));
         match &object.content {
@@ -260,6 +305,9 @@ fn instantiate_prepared_map(
             }
         }
         let entity_id = entity.id();
+        if object.parent.is_none() {
+            roots.push(entity_id);
+        }
         if let Some(parent) = object
             .parent
             .and_then(|parent| entities.get(parent))
@@ -270,6 +318,7 @@ fn instantiate_prepared_map(
         entities.push(entity_id);
     }
     map.is_instantiated = true;
+    state.roots = roots;
 }
 
 fn finish_model_loading(

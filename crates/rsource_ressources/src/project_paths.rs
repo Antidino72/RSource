@@ -29,6 +29,10 @@ impl ProjectPaths {
         self.root.join("maps")
     }
 
+    pub fn ui(&self) -> PathBuf {
+        self.root.join("ui")
+    }
+
     pub fn game_script(&self, manifest: &Manifest) -> anyhow::Result<PathBuf> {
         let script = manifest
             .script

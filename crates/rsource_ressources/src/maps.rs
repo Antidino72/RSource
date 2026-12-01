@@ -20,7 +20,7 @@ pub struct MapDocument {
     pub objects: Vec<MapObject>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, serde::Serialize, PartialEq)]
 pub struct MapMetadata {
     pub name: String,
     pub version: String,
