@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use glam::Vec3;
 use serde_json::{Map, Value};
 
-fn lock_recover<T>(mutex: &Mutex<T>, name: &str) -> MutexGuard<'_, T> {
+fn lock_recover<'a, T>(mutex: &'a Mutex<T>, name: &str) -> MutexGuard<'a, T> {
     match mutex.lock() {
         Ok(guard) => guard,
         Err(poisoned) => {

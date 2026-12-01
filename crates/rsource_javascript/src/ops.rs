@@ -45,7 +45,7 @@ pub(crate) fn op_player_set_run_speed(
     queue.push(GameCommand::SetPlayerRunSpeed { request_id, speed });
 }
 
-#[op2]
+#[op2(fast)]
 pub(crate) fn op_map_load(
     state: &mut OpState,
     request_id: u32,
@@ -78,7 +78,7 @@ pub(crate) fn op_map_current(state: &mut OpState, request_id: u32) {
         .push(GameCommand::GetCurrentMap { request_id });
 }
 
-#[op2]
+#[op2(fast)]
 pub(crate) fn op_ui_load(
     state: &mut OpState,
     request_id: u32,
@@ -89,7 +89,7 @@ pub(crate) fn op_ui_load(
         .push(GameCommand::LoadHud { request_id, hud_id });
 }
 
-#[op2]
+#[op2(fast)]
 pub(crate) fn op_ui_update(
     state: &mut OpState,
     request_id: u32,

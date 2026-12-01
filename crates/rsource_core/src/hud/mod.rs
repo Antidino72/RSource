@@ -4,8 +4,8 @@ mod runtime;
 
 pub use registry::{HudBindingType, HudDefinition, HudManifest, HudRegistry};
 pub use runtime::{
-    HudInstances, apply_hud_bindings, complete_hud_loads, start_hud, set_hud_visibility,
-    unload_hud, update_hud,
+    HudInstances, apply_hud_bindings, complete_hud_loads, create_ui_directory, start_hud,
+    set_hud_visibility, unload_hud, update_hud,
 };
 
 use bevy::prelude::*;
