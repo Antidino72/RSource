@@ -34,12 +34,16 @@ Le runtime lit le manifeste dans le répertoire de données utilisateur `RSource
 | macOS | `~/Library/Application Support/RSource/Game/manifest.json` |
 | Linux | généralement `~/.local/share/RSource/Game/manifest.json` |
 
-Exemple de manifeste minimal :
+Exemple de manifeste :
 
 ```json
 {
-  "name": "RSource",
-  "version": "0.1.0"
+  "name": "Portal Rsource",
+  "version": "0.1.0",
+  "authors: ["Antidino" ,"Other author"],
+  "description: "Portal made with Rsource",
+  "icon": "assets/icon/icon.png",
+  "script": "scripts/game.js",
 }
 ```
 
