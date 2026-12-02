@@ -40,8 +40,8 @@ Exemple de manifeste :
 {
   "name": "Portal Rsource",
   "version": "0.1.0",
-  "authors: ["Antidino" ,"Other author"],
-  "description: "Portal made with Rsource",
+  "authors": ["Antidino" ,"Other author"],
+  "description": "Portal made with Rsource",
   "icon": "assets/icon/icon.png",
   "script": "scripts/game.js",
 }
