@@ -27,6 +27,10 @@ pub fn perform_game_command(
 ) {
     game_queue.command_queue.execute_pending(|command| {
         match command {
+
+
+
+
             GameCommand::SetPlayerWalkSpeed { request_id, speed } => {
                 if !speed.is_finite() || speed <= 0.0 {
                     push_error(&game_queue, request_id, "Player walk speed must be finite and greater than zero".to_owned());
@@ -120,6 +124,11 @@ pub fn perform_game_command(
             }
 
             GameCommand::LoadHud { request_id, hud_id } => {
+
+
+                info!("[HUD] Load HUD manifest {hud_id:?}");
+
+
                 let Some(definition) = registry.get(&hud_id) else {
                     push_error(
                         &game_queue,
@@ -142,8 +151,10 @@ pub fn perform_game_command(
                 instance_id,
                 values,
             } => {
-                match update_hud(&mut hud_instances, &registry, instance_id, values) {
-                    Ok(()) => push_success(&game_queue, request_id, Value::Null),
+                match update_hud(&mut hud_instances, &registry, instance_id, values.clone()) {
+                    Ok(()) => {
+                        push_success(&game_queue, request_id, Value::Null);
+                    },
                     Err(error) => push_error(&game_queue, request_id, error),
                 }
             }
@@ -166,6 +177,25 @@ pub fn perform_game_command(
                 Ok(()) => push_success(&game_queue, request_id, Value::Null),
                 Err(error) => push_error(&game_queue, request_id, error),
             },
+            GameCommand::UpdateDiscordActivity { request_id, activity } => {
+                if let Some(discord) = game_data.client_discord.as_ref() {
+                    match discord.update_activity(&activity) {
+                        Ok(()) => push_success(&game_queue, request_id, Value::Null),
+                        Err(error) => push_error(
+                            &game_queue,
+                            request_id,
+                            format!("Unable to update Discord activity: {error:#}"),
+                        ),
+                    }
+                } else {
+                    push_error(
+                        &game_queue,
+                        request_id,
+                        "Cannot update Discord activity: no Discord integration is active".to_owned(),
+                    );
+                }
+            }
+ //           _ => {println!("[GameCommand] Unhandled command: {command:?}");}
         }
 
     });
@@ -264,8 +294,10 @@ mod tests {
                     description: None,
                     icon: None,
                     script: None,
+                    integration: None,
                 },
                 paths: ProjectPaths::new(&game_dir),
+                client_discord: None,
             }
         }
     }

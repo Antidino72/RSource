@@ -10,4 +10,5 @@ export declare const nativeOps: {
     op_ui_visibility(requestId: number, instanceId: number, visible: boolean): void;
     op_ui_unload(requestId: number, instanceId: number): void;
     op_command_poll(): string;
+    op_discord_update_activity(requestId: number, activity: string): void;
 };

@@ -14,20 +14,25 @@
     }
     throw new Error("Too many RSource commands are waiting for responses");
   }
-  function enqueueCommand(send) {
+  function toError(error) {
+    return error instanceof Error ? error : new Error(String(error));
+  }
+  function deliver(done, error, value) {
+    if (done) {
+      done(error, value);
+    } else if (error) {
+      nativeOps.op_log(`[ERROR] ${error.message}`);
+    }
+  }
+  function enqueueCommand(send, done) {
     const requestId = nextId();
-    return new Promise((resolve, reject) => {
-      pendingCommands.set(requestId, {
-        resolve: (value) => resolve(value),
-        reject
-      });
-      try {
-        send(requestId);
-      } catch (error) {
-        pendingCommands.delete(requestId);
-        reject(error instanceof Error ? error : new Error(String(error)));
-      }
-    });
+    pendingCommands.set(requestId, (error, value) => deliver(done, error, value));
+    try {
+      send(requestId);
+    } catch (error) {
+      pendingCommands.delete(requestId);
+      deliver(done, toError(error));
+    }
   }
   function isCommandResult(value) {
     if (typeof value !== "object" || value === null) return false;
@@ -40,7 +45,7 @@
       results = JSON.parse(nativeOps.op_command_poll());
     } catch (error) {
       const failure = new Error(
-        `Unable to read engine command responses: ${error instanceof Error ? error.message : String(error)}`
+        `Unable to read engine command responses: ${toError(error).message}`
       );
       rejectPending(failure);
       throw failure;
@@ -51,34 +56,47 @@
       throw failure;
     }
     for (const result of results) {
-      const pending = pendingCommands.get(result.request_id);
-      if (!pending) continue;
+      const done = pendingCommands.get(result.request_id);
+      if (!done) continue;
       pendingCommands.delete(result.request_id);
-      if (result.ok) pending.resolve(result.value);
-      else pending.reject(new Error(result.error ?? "Engine command failed without an error message"));
+      if (result.ok) done(null, result.value);
+      else done(new Error(result.error ?? "Engine command failed without an error message"));
     }
   }
   function rejectPending(error) {
-    for (const pending of pendingCommands.values()) pending.reject(error);
+    const callbacks = [...pendingCommands.values()];
     pendingCommands.clear();
+    for (const done of callbacks) done(error);
+  }
+  function parseThen(parse, done) {
+    return (error, value) => {
+      if (error) return deliver(done, error);
+      let parsed;
+      try {
+        parsed = parse(value);
+      } catch (parseError) {
+        return deliver(done, toError(parseError));
+      }
+      deliver(done, null, parsed);
+    };
   }
 
   // src/game/player.ts
   var Player = class {
-    setSpeed(speed) {
-      return this.setWalkSpeed(speed);
+    setSpeed(speed, done) {
+      this.setWalkSpeed(speed, done);
     }
-    setWalkSpeed(speed) {
+    setWalkSpeed(speed, done) {
       validateSpeed(speed, "walk speed");
-      return enqueueCommand((requestId) => {
+      enqueueCommand((requestId) => {
         nativeOps.op_player_set_walk_speed(requestId, speed);
-      });
+      }, done);
     }
-    setRunSpeed(speed) {
+    setRunSpeed(speed, done) {
       validateSpeed(speed, "run speed");
-      return enqueueCommand((requestId) => {
+      enqueueCommand((requestId) => {
         nativeOps.op_player_set_run_speed(requestId, speed);
-      });
+      }, done);
     }
   };
   function validateSpeed(speed, name) {
@@ -105,21 +123,21 @@
 
   // src/game/map.ts
   var MapApi = class {
-    load(path) {
+    load(path, done) {
       validateMapPath(path);
-      return enqueueCommand((requestId) => {
+      enqueueCommand((requestId) => {
         nativeOps.op_map_load(requestId, path);
-      }).then((value) => parseMapInfo(value, false));
+      }, parseThen((value) => parseMapInfo(value, false), done));
     }
-    unload() {
-      return enqueueCommand((requestId) => {
+    unload(done) {
+      enqueueCommand((requestId) => {
         nativeOps.op_map_unload(requestId);
-      });
+      }, done);
     }
-    current() {
-      return enqueueCommand((requestId) => {
+    current(done) {
+      enqueueCommand((requestId) => {
         nativeOps.op_map_current(requestId);
-      }).then((value) => parseMapInfo(value, true));
+      }, parseThen((value) => parseMapInfo(value, true), done));
     }
   };
   function validateMapPath(path) {
@@ -136,8 +154,8 @@
       throw new Error("Engine returned invalid map metadata");
     }
     const info = value;
-    const author = info.author;
-    const description = info.description;
+    const author = info.author ?? null;
+    const description = info.description ?? null;
     if (typeof info.name !== "string" || typeof info.version !== "string" || author !== null && typeof author !== "string" || description !== null && typeof description !== "string") {
       throw new Error("Engine returned invalid map metadata");
     }
@@ -151,15 +169,15 @@
 
   // src/game/ui.ts
   var Ui = class {
-    loadHud(id) {
-      return enqueueCommand((requestId) => {
+    loadHud(id, done) {
+      enqueueCommand((requestId) => {
         nativeOps.op_ui_load(requestId, id);
-      }).then((instanceId) => {
-        if (typeof instanceId !== "number") {
+      }, parseThen((value) => {
+        if (typeof value !== "number" || !Number.isInteger(value) || value <= 0 || value > 4294967295) {
           throw new Error("HUD load returned an invalid instance handle");
         }
-        return new HudHandle(id, instanceId);
-      });
+        return new HudHandle(id, value);
+      }, done));
     }
   };
   var HudHandle = class {
@@ -169,33 +187,42 @@
     }
     id;
     instanceId;
-    update(values) {
-      return enqueueCommand((requestId) => {
+    update(values, done) {
+      enqueueCommand((requestId) => {
         nativeOps.op_ui_update(
           requestId,
           this.instanceId,
           JSON.stringify(values)
         );
-      });
+      }, done);
     }
-    set(values) {
-      return this.update(values);
+    set(values, done) {
+      this.update(values, done);
     }
-    setVisible(visible) {
-      return enqueueCommand((requestId) => {
+    setVisible(visible, done) {
+      enqueueCommand((requestId) => {
         nativeOps.op_ui_visibility(requestId, this.instanceId, visible);
-      });
+      }, done);
     }
-    show() {
-      return this.setVisible(true);
+    show(done) {
+      this.setVisible(true, done);
     }
-    hide() {
-      return this.setVisible(false);
+    hide(done) {
+      this.setVisible(false, done);
     }
-    unload() {
-      return enqueueCommand((requestId) => {
+    unload(done) {
+      enqueueCommand((requestId) => {
         nativeOps.op_ui_unload(requestId, this.instanceId);
-      });
+      }, done);
+    }
+  };
+
+  // src/game/discord.ts
+  var Discord = class {
+    update_activity(activity, done) {
+      enqueueCommand((requestId) => {
+        nativeOps.op_discord_update_activity(requestId, activity);
+      }, done);
     }
   };
 
@@ -205,11 +232,13 @@
     logger;
     map;
     ui;
+    discord;
     constructor() {
       this.player = new Player();
       this.logger = new Logger();
       this.map = new MapApi();
       this.ui = new Ui();
+      this.discord = new Discord();
     }
   };
   globalThis.RSource = new RSource();

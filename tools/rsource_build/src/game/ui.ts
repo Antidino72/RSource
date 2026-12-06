@@ -1,18 +1,21 @@
-import { enqueueCommand } from "./commands";
+import { enqueueCommand, parseThen, type Callback } from "./commands";
 import { nativeOps } from "./native";
 
 export type HudValue = string | number | boolean | null | HudValue[] | { [key: string]: HudValue };
 
 export class Ui {
-    loadHud(id: string): Promise<HudHandle> {
-        return enqueueCommand<number>(requestId => {
+    loadHud(id: string, done?: Callback<HudHandle>): void {
+        enqueueCommand<unknown>(requestId => {
             nativeOps.op_ui_load(requestId, id);
-        }).then(instanceId => {
-            if (typeof instanceId !== "number") {
+        }, parseThen(value => {
+            if (typeof value !== "number"
+                || !Number.isInteger(value)
+                || value <= 0
+                || value > 0xffffffff) {
                 throw new Error("HUD load returned an invalid instance handle");
             }
-            return new HudHandle(id, instanceId);
-        });
+            return new HudHandle(id, value);
+        }, done));
     }
 }
 
@@ -22,37 +25,37 @@ export class HudHandle {
         private readonly instanceId: number,
     ) {}
 
-    update(values: Record<string, HudValue>): Promise<void> {
-        return enqueueCommand<void>(requestId => {
+    update(values: Record<string, HudValue>, done?: Callback<void>): void {
+        enqueueCommand<void>(requestId => {
             nativeOps.op_ui_update(
                 requestId,
                 this.instanceId,
                 JSON.stringify(values),
             );
-        });
+        }, done);
     }
 
-    set(values: Record<string, HudValue>): Promise<void> {
-        return this.update(values);
+    set(values: Record<string, HudValue>, done?: Callback<void>): void {
+        this.update(values, done);
     }
 
-    setVisible(visible: boolean): Promise<void> {
-        return enqueueCommand<void>(requestId => {
+    setVisible(visible: boolean, done?: Callback<void>): void {
+        enqueueCommand<void>(requestId => {
             nativeOps.op_ui_visibility(requestId, this.instanceId, visible);
-        });
+        }, done);
     }
 
-    show(): Promise<void> {
-        return this.setVisible(true);
+    show(done?: Callback<void>): void {
+        this.setVisible(true, done);
     }
 
-    hide(): Promise<void> {
-        return this.setVisible(false);
+    hide(done?: Callback<void>): void {
+        this.setVisible(false, done);
     }
 
-    unload(): Promise<void> {
-        return enqueueCommand<void>(requestId => {
+    unload(done?: Callback<void>): void {
+        enqueueCommand<void>(requestId => {
             nativeOps.op_ui_unload(requestId, this.instanceId);
-        });
+        }, done);
     }
 }

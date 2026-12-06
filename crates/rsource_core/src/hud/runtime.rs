@@ -85,6 +85,13 @@ pub fn start_hud(
     definition: &HudDefinition,
     request_id: u32,
 ) -> u32 {
+
+    //debug
+    eprintln!("Starting HUD: {}", definition.manifest.id);
+
+
+
+
     let instance_id = instance_store.allocate_id();
     let template: Handle<HtmlTemplate> =
         asset_server.load(format!("hud://{}", definition.template_asset));
@@ -99,12 +106,27 @@ pub fn start_hud(
                 .load_untyped(format!("hud://{asset}"))
         })
         .collect();
+
+    let mut bindings = Map::new();
+    let mut template_context = TemplateContext::new();
+    for (name, binding_type) in &definition.manifest.bindings {
+        let value = match binding_type {
+            HudBindingType::String => Value::String(String::new()),
+            HudBindingType::Number => Value::from(0),
+            HudBindingType::Boolean => Value::Bool(false),
+            HudBindingType::Json => Value::Null,
+        };
+        template_context.insert(name.clone(), &value);
+        bindings.insert(name.clone(), value);
+    }
+
+    // Apply bindings to template context on update
     let entity = commands
         .spawn((
             HudRoot(instance_id),
             HtmlUi::new(template.clone()),
             HtmlStylesheet(stylesheet.clone()),
-            TemplateContext::new(),
+            template_context,
             Node {
                 flex_direction: FlexDirection::Column,
                 ..default()
@@ -122,8 +144,8 @@ pub fn start_hud(
             stylesheet,
             dependencies,
             lifecycle: HudLifecycle::loading(request_id),
-            bindings: Map::new(),
-            applied_bindings: Map::new(),
+            bindings: bindings.clone(),
+            applied_bindings: bindings,
         },
     );
     instance_id

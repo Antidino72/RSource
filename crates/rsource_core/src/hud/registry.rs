@@ -44,7 +44,9 @@ pub struct HudRegistry {
 impl HudRegistry {
     pub fn discover(root: &Path) -> (Self, Vec<String>) {
         let canonical_root = match root.canonicalize() {
-            Ok(path) => path,
+            Ok(path) => {
+                path
+            },
             Err(error) => {
                 return (
                     Self::default(),
@@ -105,7 +107,7 @@ fn collect_manifests(root: &Path, directory: &Path, paths: &mut Vec<PathBuf>) ->
         let file_type = entry.file_type()?;
         if file_type.is_dir() {
             collect_manifests(root, &entry.path(), paths)?;
-        } else if file_type.is_file() && entry.file_name() == "manifest.json" {
+        } else if file_type.is_file() && entry.file_name() == "registry.json" {
             let path = entry.path().canonicalize()?;
             if path.starts_with(root) {
                 paths.push(path);
