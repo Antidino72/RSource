@@ -7,8 +7,9 @@ mod hud;
 use bevy::{asset::AssetApp, prelude::*};
 use avian3d::prelude::*;
 use bevy_markup::BevyMarkupPlugin;
-use rsource_controller::controller::{FpsControllerPlugin, LogicalPlayer};
+use rsource_controller::controller::{FpsControllerPlugin};
 use rsource_javascript::JavascriptRuntime;
+
 use crate::commands::perform_game_command;
 use crate::game_data::{CommandQueue, GameData};
 use crate::hud::{
@@ -22,13 +23,15 @@ use crate::maps::map::{scene_colliders, setup_scene};
 
 
 pub fn setup() -> Result<(), String> {
+
     let game_data = GameData::load().map_err(|error| format!("{error:#}"))?;
     create_ui_directory(&game_data);
     let ui_asset_root = game_data.paths.ui();
     let ui_asset_root = ui_asset_root.to_string_lossy().to_string();
 
+
     App::new()
-        .register_asset_source(
+            .register_asset_source(
             "hud",
             bevy::asset::io::AssetSourceBuilder::platform_default(&ui_asset_root, None),
         )
@@ -38,41 +41,61 @@ pub fn setup() -> Result<(), String> {
             BevyMarkupPlugin,
             MapRuntimePlugin,
         ))
+
         .insert_resource(game_data)
         .insert_resource(CommandQueue::default())
+
+
         .init_resource::<HudRegistry>()
         .init_resource::<HudInstances>()
+
+
+
         .insert_resource(GlobalAmbientLight  {
             brightness: 10000.0,
             ..default()
         })
         .insert_resource(ClearColor(Color::linear_rgb(0.83, 0.96, 0.96)))
+
+
+
+
         .add_plugins(PhysicsPlugins::default())
         .add_plugins(FpsControllerPlugin)
         .add_systems(
             Update,
-            (scene_colliders),
-        )
-
-        .add_systems(Startup,(
-            setup_scene,
-            setup_ui_camera,
-            discover_huds,
-            scripting,
-        ).chain())
-        .add_systems(
-            Update,
             (
+                scene_colliders,
                 change_title,
                 set_window_icon,
                 perform_game_command,
                 apply_hud_bindings,
                 complete_hud_loads,
                 javascript_update,
-            ).chain(),
+            ),
         )
+
+        .add_systems(Startup,(
+            start_integration,
+            setup_scene,
+            setup_ui_camera,
+            discover_huds,
+            scripting,
+        ))
         .run();
     Ok(())
+}
+
+
+
+
+
+fn start_integration(game_data: Res<GameData>) {
+    if let Some(discord) = game_data.client_discord.as_ref() {
+        discord.update_activity("Starting RSource's Game").expect("Could not update Discord activity");
+    } else {
+        println!("Client Discord not found");
+    }
 }
 
 

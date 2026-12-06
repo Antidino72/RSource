@@ -1,4 +1,4 @@
-import { enqueueCommand } from "./commands";
+import { enqueueCommand, parseThen, type Callback } from "./commands";
 import { nativeOps } from "./native";
 
 export interface MapInfo {
@@ -9,23 +9,23 @@ export interface MapInfo {
 }
 
 export class MapApi {
-    load(path: string): Promise<MapInfo> {
+    load(path: string, done?: Callback<MapInfo>): void {
         validateMapPath(path);
-        return enqueueCommand<unknown>(requestId => {
+        enqueueCommand<unknown>(requestId => {
             nativeOps.op_map_load(requestId, path);
-        }).then(value => parseMapInfo(value, false));
+        }, parseThen(value => parseMapInfo(value, false), done));
     }
 
-    unload(): Promise<void> {
-        return enqueueCommand<void>(requestId => {
+    unload(done?: Callback<void>): void {
+        enqueueCommand<void>(requestId => {
             nativeOps.op_map_unload(requestId);
-        });
+        }, done);
     }
 
-    current(): Promise<MapInfo | null> {
-        return enqueueCommand<unknown>(requestId => {
+    current(done?: Callback<MapInfo | null>): void {
+        enqueueCommand<unknown>(requestId => {
             nativeOps.op_map_current(requestId);
-        }).then(value => parseMapInfo(value, true));
+        }, parseThen(value => parseMapInfo(value, true), done));
     }
 }
 
@@ -47,8 +47,9 @@ function parseMapInfo(value: unknown, nullable: boolean): MapInfo | null {
     }
 
     const info = value as Record<string, unknown>;
-    const author = info.author;
-    const description = info.description;
+    // ?? convertit undefined (champ absent du JSON) en null
+    const author = info.author ?? null;
+    const description = info.description ?? null;
     if (typeof info.name !== "string"
         || typeof info.version !== "string"
         || (author !== null && typeof author !== "string")

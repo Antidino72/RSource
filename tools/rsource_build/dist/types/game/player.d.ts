@@ -1,5 +1,6 @@
+import { type Callback } from "./commands";
 export declare class Player {
-    setSpeed(speed: number): Promise<void>;
-    setWalkSpeed(speed: number): Promise<void>;
-    setRunSpeed(speed: number): Promise<void>;
+    setSpeed(speed: number, done?: Callback<void>): void;
+    setWalkSpeed(speed: number, done?: Callback<void>): void;
+    setRunSpeed(speed: number, done?: Callback<void>): void;
 }

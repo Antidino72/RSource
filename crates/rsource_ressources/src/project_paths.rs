@@ -18,7 +18,7 @@ impl ProjectPaths {
     }
 
     pub fn manifest(&self) -> PathBuf {
-        self.root.join("manifest.json")
+        self.root.join("rsource.manifest.json")
     }
 
     pub fn assets(&self) -> PathBuf {

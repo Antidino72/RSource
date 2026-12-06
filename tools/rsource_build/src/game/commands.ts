@@ -1,5 +1,7 @@
 import { nativeOps } from "./native";
 
+export type Callback<T> = (error: Error | null, value?: T) => void;
+
 interface CommandResult {
     request_id: number;
     ok: boolean;
@@ -7,12 +9,7 @@ interface CommandResult {
     error?: string;
 }
 
-interface PendingCommand {
-    resolve: (value: unknown) => void;
-    reject: (error: Error) => void;
-}
-
-const pendingCommands = new Map<number, PendingCommand>();
+const pendingCommands = new Map<number, (error: Error | null, value?: unknown) => void>();
 let nextRequestId = 1;
 
 function nextId(): number {
@@ -24,20 +21,28 @@ function nextId(): number {
     throw new Error("Too many RSource commands are waiting for responses");
 }
 
-export function enqueueCommand<T>(send: (requestId: number) => void): Promise<T> {
+export function toError(error: unknown): Error {
+    return error instanceof Error ? error : new Error(String(error));
+}
+
+/** Transmet le résultat au callback ; sans callback, l'erreur est journalisée. */
+export function deliver<T>(done: Callback<T> | undefined, error: Error | null, value?: T): void {
+    if (done) {
+        done(error, value);
+    } else if (error) {
+        nativeOps.op_log(`[ERROR] ${error.message}`);
+    }
+}
+
+export function enqueueCommand<T>(send: (requestId: number) => void, done?: Callback<T>): void {
     const requestId = nextId();
-    return new Promise<T>((resolve, reject) => {
-        pendingCommands.set(requestId, {
-            resolve: value => resolve(value as T),
-            reject,
-        });
-        try {
-            send(requestId);
-        } catch (error) {
-            pendingCommands.delete(requestId);
-            reject(error instanceof Error ? error : new Error(String(error)));
-        }
-    });
+    pendingCommands.set(requestId, (error, value) => deliver(done, error, value as T | undefined));
+    try {
+        send(requestId);
+    } catch (error) {
+        pendingCommands.delete(requestId);
+        deliver(done, toError(error));
+    }
 }
 
 function isCommandResult(value: unknown): value is CommandResult {
@@ -57,7 +62,7 @@ export function pollCommandResults(): void {
         results = JSON.parse(nativeOps.op_command_poll());
     } catch (error) {
         const failure = new Error(
-            `Unable to read engine command responses: ${error instanceof Error ? error.message : String(error)}`,
+            `Unable to read engine command responses: ${toError(error).message}`,
         );
         rejectPending(failure);
         throw failure;
@@ -70,15 +75,33 @@ export function pollCommandResults(): void {
     }
 
     for (const result of results) {
-        const pending = pendingCommands.get(result.request_id);
-        if (!pending) continue;
+        const done = pendingCommands.get(result.request_id);
+        if (!done) continue;
         pendingCommands.delete(result.request_id);
-        if (result.ok) pending.resolve(result.value);
-        else pending.reject(new Error(result.error ?? "Engine command failed without an error message"));
+        if (result.ok) done(null, result.value);
+        else done(new Error(result.error ?? "Engine command failed without an error message"));
     }
 }
 
 function rejectPending(error: Error): void {
-    for (const pending of pendingCommands.values()) pending.reject(error);
+    const callbacks = [...pendingCommands.values()];
     pendingCommands.clear();
+    for (const done of callbacks) done(error);
+}
+
+/** Enchaîne un parseur sur la valeur reçue du moteur, avant de la transmettre au callback. */
+export function parseThen<T>(
+    parse: (value: unknown) => T,
+    done?: Callback<T>,
+): Callback<unknown> {
+    return (error, value) => {
+        if (error) return deliver(done, error);
+        let parsed: T;
+        try {
+            parsed = parse(value);
+        } catch (parseError) {
+            return deliver(done, toError(parseError));
+        }
+        deliver(done, null, parsed);
+    };
 }

@@ -31,6 +31,8 @@ globalThis.Deno = {
             op_ui_visibility: (...args) =>
                 recordCommand("op_ui_visibility", ...args),
             op_ui_unload: (...args) => recordCommand("op_ui_unload", ...args),
+            op_discord_update_activity: (...args) =>
+                recordCommand("op_discord_update_activity", ...args),
         },
     },
 };
@@ -90,6 +92,32 @@ test("logger forwards each severity and player speed commands validate input", a
     );
     assert.deepEqual(runCommand.args, [8]);
     await assert.rejects(run, /engine rejected speed/);
+});
+
+test("Discord activity updates include a request ID and report engine errors", async () => {
+    const { discord } = globalThis.RSource;
+
+    let success;
+    discord.update_activity("In the game", (error, value) => {
+        success = { error, value };
+    });
+    const command = await completeNext("op_discord_update_activity");
+    assert.ok(Number.isInteger(command.request_id) && command.request_id > 0);
+    assert.deepEqual(command.args, ["In the game"]);
+    assert.equal(success.error, null);
+    assert.equal(success.value, undefined);
+
+    let failure;
+    discord.update_activity("Another activity", error => {
+        failure = error;
+    });
+    const failedCommand = await completeNext(
+        "op_discord_update_activity",
+        undefined,
+        "Discord integration is not active",
+    );
+    assert.deepEqual(failedCommand.args, ["Another activity"]);
+    assert.match(failure.message, /Discord integration is not active/);
 });
 
 test("map API validates paths and handles load, current, and unload responses", async () => {

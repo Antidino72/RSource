@@ -11,7 +11,13 @@ pub use runtime::{
 use bevy::prelude::*;
 
 pub fn setup_ui_camera(mut commands: Commands) {
-    commands.spawn(Camera2d);
+    commands.spawn((
+        Camera2d,
+        Camera {
+            order: 1,
+            ..default()
+        },
+    ));
 }
 
 pub fn discover_huds(game_data: Res<crate::game_data::GameData>, mut registry: ResMut<HudRegistry>) {

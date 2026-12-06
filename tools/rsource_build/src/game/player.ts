@@ -1,23 +1,23 @@
-import { enqueueCommand } from "./commands";
+import { enqueueCommand, type Callback } from "./commands";
 import { nativeOps } from "./native";
 
 export class Player {
-    setSpeed(speed: number): Promise<void> {
-        return this.setWalkSpeed(speed);
+    setSpeed(speed: number, done?: Callback<void>): void {
+        this.setWalkSpeed(speed, done);
     }
 
-    setWalkSpeed(speed: number): Promise<void> {
+    setWalkSpeed(speed: number, done?: Callback<void>): void {
         validateSpeed(speed, "walk speed");
-        return enqueueCommand<void>(requestId => {
+        enqueueCommand<void>(requestId => {
             nativeOps.op_player_set_walk_speed(requestId, speed);
-        });
+        }, done);
     }
 
-    setRunSpeed(speed: number): Promise<void> {
+    setRunSpeed(speed: number, done?: Callback<void>): void {
         validateSpeed(speed, "run speed");
-        return enqueueCommand<void>(requestId => {
+        enqueueCommand<void>(requestId => {
             nativeOps.op_player_set_run_speed(requestId, speed);
-        });
+        }, done);
     }
 }
 

@@ -13,9 +13,13 @@ serde_json.workspace = true
 bevy_markup.workspace = true
 zip.workspace = true
 avian3d.workspace = true
+
 rsource_controller.workspace = true
 rsource_javascript.workspace = true
 rsource_ressources.workspace = true
+integration.workspace = true
+
 
 winit = "0.30.13"
 image = "0.25.10"
+
